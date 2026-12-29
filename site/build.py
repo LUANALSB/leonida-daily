@@ -353,6 +353,7 @@ def page(title, description, canonical, body_html, og_type="website", jsonld=Non
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b1226'/%3E%3Ctext x='32' y='44' font-family='Georgia' font-size='36' font-weight='900' fill='%2322d3ee' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E">
 <style>{CSS}</style>
 {ld}
+<script>(function(s){{s.dataset.zone='12582997',s.src='https://nap5k.com/tag.min.js'}})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
 </head>
 <body>
 {body_html}
@@ -568,6 +569,10 @@ news coverage.</p>
     (DIST / "sitemap.xml").write_text(sitemap, encoding="utf-8")
     (DIST / "robots.txt").write_text(
         f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n", encoding="utf-8")
+    # Monetag verification file (inert: never registered as service worker)
+    sw = Path(__file__).parent / "sw.js"
+    if sw.exists():
+        shutil.copy(sw, DIST / "sw.js")
     print(f"OK: {len(articles)} artigos + home + about -> {DIST}")
 
 
