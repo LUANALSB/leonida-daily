@@ -351,12 +351,13 @@ def page(title, description, canonical, body_html, og_type="website", jsonld=Non
 {og_img}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b1226'/%3E%3Ctext x='32' y='44' font-family='Georgia' font-size='36' font-weight='900' fill='%2322d3ee' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E">
-<style>{CSS}</style>
+<link rel="stylesheet" href="/assets/style.css">
 {ld}
 <script>(function(s){{s.dataset.zone='12582997',s.src='https://nap5k.com/tag.min.js'}})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
 </head>
 <body>
 {body_html}
+<script>document.getElementById('today').textContent=new Date().toLocaleDateString('en-US',{{weekday:'long',month:'long',day:'numeric',year:'numeric'}});</script>
 </body>
 </html>
 """
@@ -365,9 +366,8 @@ def page(title, description, canonical, body_html, og_type="website", jsonld=Non
 def chrome(main_html, brand_as_h1=False):
     brand = (f'<h1>Leonida <span class="daily">Daily</span></h1>' if brand_as_h1
              else '<div class="brand"><a href="/">Leonida <span class="daily">Daily</span></a></div>')
-    today = date.today().strftime("%A, %B %-d, %Y")
     return f"""
-<div class="topbar"><div class="wrap"><span>{today}</span>
+<div class="topbar"><div class="wrap"><span id="today"></span>
 <span><span class="live">● Leonida</span> &nbsp;Unofficial GTA 6 coverage</span></div></div>
 <header class="masthead"><div class="wrap">
 <div class="kicker">Vice City · Leonida Keys · Grassrivers</div>
@@ -427,6 +427,8 @@ def build():
         shutil.copytree(ASSETS, DIST / "assets",
                         ignore=shutil.ignore_patterns("*.png", "*.webp", ".*"))
         print(f"  assets: {len(list((DIST / 'assets').glob('*.jpg')))} imagens")
+    (DIST / "assets").mkdir(exist_ok=True)
+    (DIST / "assets" / "style.css").write_text(CSS, encoding="utf-8")
 
     # ---- páginas de artigo ----
     for a in articles:
@@ -435,11 +437,12 @@ def build():
         tags = [t.strip() for t in a.get("etiquetas", "").split(",") if t.strip()]
         tags_html = ('<div class="tags">' + "".join(
             f"<span>{html.escape(t)}</span>" for t in tags) + "</div>") if tags else ""
-        related = [x for x in articles if x["slug"] != a["slug"]
-                   and x["categoria"] == a["categoria"]][:3]
+        # Related estável: só artigos mais antigos que este. Assim página
+        # publicada nunca muda quando artigo novo entra (deploy incremental).
+        older = articles[articles.index(a) + 1:]
+        related = [x for x in older if x["categoria"] == a["categoria"]][:3]
         if len(related) < 3:
-            related += [x for x in articles if x["slug"] != a["slug"]
-                        and x not in related][:3 - len(related)]
+            related += [x for x in older if x not in related][:3 - len(related)]
         related_html = ('<section class="related"><div class="section-head">'
                         '<h2>More from Leonida Daily</h2></div><div class="grid">'
                         + "".join(card(x) for x in related) + "</div></section>")
@@ -486,7 +489,7 @@ def build():
     for anchor, label, cats in [("news", "Latest News", {"GTA 6 News", "News"}),
                                 ("guides", "Guides", {"Guides"}),
                                 ("money", "Money & Cheats", {"Money & Cheats"})]:
-        items = [a for a in articles if a["categoria"] in cats]
+        items = [a for a in articles if a["categoria"] in cats][:9]
         if items:
             sections += (f'<section id="{anchor}"><div class="section-head">'
                          f"<h2>{label}</h2></div><div class=\"grid\">"

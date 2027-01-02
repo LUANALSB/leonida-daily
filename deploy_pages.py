@@ -8,6 +8,15 @@ sys.path.insert(0, "/tmp/pylibs")
 from blake3 import blake3
 
 DIST = os.path.join(os.path.dirname(__file__), "site", "dist")
+STATE = os.path.join(os.path.dirname(__file__), "deploy_state.json")
+FULL = "--full" in sys.argv
+# Pins: páginas de artigo já publicadas ficam fixas no hash ao vivo.
+# Build novo não re-sobe página velha (era isso que gerava 33 cartões/dia).
+# Artigo atualizado de propósito: remover o pin dele do deploy_state.json
+# ou rodar com --full (re-sobe tudo que mudou).
+pins = {}
+if not FULL and os.path.exists(STATE):
+    pins = json.load(open(STATE)).get("pins", {})
 manifest, assets = {}, []
 for root, _dirs, files in os.walk(DIST):
     for name in sorted(files):
@@ -17,6 +26,9 @@ for root, _dirs, files in os.walk(DIST):
         b64 = base64.b64encode(data).decode()
         ext = name.rsplit(".", 1)[-1] if "." in name else ""
         key = blake3((b64 + ext).encode()).hexdigest()[:32]
+        if rel in pins:
+            manifest[rel] = pins[rel]
+            continue
         manifest[rel] = key
         assets.append({"key": key, "value": b64,
                        "metadata": {"contentType":
@@ -63,7 +75,7 @@ print(f"{len(assets)} arquivos faltando para subir", flush=True)
 
 batches, cur, size = [], [], 0
 for a in assets:
-    if size + len(a["value"]) > 90000 and cur:
+    if size + len(a["value"]) > 110000 and cur:
         batches.append(cur); cur, size = [], 0
     cur.append(a); size += len(a["value"])
 if cur:
@@ -109,4 +121,10 @@ async () => {
 }
 """ % json.dumps(manifest)
 run_js(js)
-print("DEPLOY OK")
+# Deploy aceito: fixa páginas de artigo no hash publicado.
+new_pins = dict(pins)
+for rel, key in manifest.items():
+    if rel.endswith("/index.html") and rel not in ("/index.html", "/about/index.html"):
+        new_pins[rel] = key
+json.dump({"pins": new_pins}, open(STATE, "w"), indent=1, sort_keys=True)
+print(f"DEPLOY OK ({len(new_pins)} páginas de artigo fixadas)")
